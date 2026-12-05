@@ -1,40 +1,84 @@
+# Tag on Version Bump Merge — the bridge between a merged version-bump pull
+# request and a Release CI run.
+#
+# When a PR created by bump_version.yml (branch `chore/version-bump-v*`) or
+# update-dependencies.yml (branch `chore/scrcpy-deps-v*`) is merged into
+# main, this workflow tags the merge commit with the app version from
+# package.json and then invokes Release CI for that tag.
+#
+# The tag is pushed with the workflow's built-in GITHUB_TOKEN. Tags pushed
+# that way deliberately do NOT trigger `push` events (GitHub's recursion
+# guard), which is exactly what we want: it prevents a second, duplicate
+# Release CI run on top of the explicit workflow_call below. No PAT or other
+# secret is required. Manually pushed tags (by a human) still trigger
+# Release CI directly through its `on: push: tags` trigger.
+#
+# Idempotent: re-running after a failure skips the tag push if the tag
+# already points at the same commit, and refuses to move an existing tag.
+
 name: Tag on Version Bump Merge
 
 on:
   pull_request:
     types: [closed]
-    branches:
-      - main
 
 jobs:
   tag:
-    # Only run when a version-bump PR is merged (not just closed)
-    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'chore/version-bump-v')
+    name: Create the version tag
+    # Only for merged (not merely closed) PRs from our automation branches.
+    if: >-
+      github.event.pull_request.merged == true && (
+        startsWith(github.event.pull_request.head.ref, 'chore/version-bump-v') ||
+        startsWith(github.event.pull_request.head.ref, 'chore/scrcpy-deps-v')
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: write
-
+    outputs:
+      tag: ${{ steps.mktag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_TOKEN }}
 
-      - name: Get version from package.json
-        id: get_version
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-      - name: Git Config
+      - name: Create and push the version tag
+        id: mktag
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: Create and Push Tag
-        env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          git tag -f "v${{ env.VERSION }}" HEAD
-          git push origin "v${{ env.VERSION }}" --force
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}"
+
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            TAGGED_SHA=$(git rev-parse "${TAG}^{commit}")
+            HEAD_SHA=$(git rev-parse HEAD)
+            if [ "$TAGGED_SHA" != "$HEAD_SHA" ]; then
+              echo "::error::Tag ${TAG} already exists at ${TAGGED_SHA}; refusing to move it to ${HEAD_SHA}. Bump the app version again."
+              exit 1
+            fi
+            echo "Tag ${TAG} already points at HEAD; nothing to push."
+          else
+            git tag "${TAG}"
+            # Pushed with the workflow GITHUB_TOKEN on purpose — see the
+            # header comment. Release CI is invoked explicitly by the
+            # release job below.
+            git push origin "${TAG}"
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Run Release CI for the tag
+    needs: tag
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+    permissions:
+      contents: write

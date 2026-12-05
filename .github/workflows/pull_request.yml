@@ -1,31 +1,54 @@
+# Pull Request CI — fast feedback for every PR targeting main.
+#
+# frontend:  TypeScript type-check (lint) + vitest suite
+# backend:   cargo clippy on the Tauri Rust crate
+# build-check: full Linux build without bundling, plus — importantly — a
+#              real run of the pinned-dependency pipeline (deps.config.json
+#              -> download -> SHA-256 verify -> extract -> required-binary
+#              check -> binaries actually run) and a smoke test of the
+#              staged scrcpy/adb binaries.
+#
+# Note: PRs authored by the automation (github-actions[bot]) do not trigger
+# this workflow (GitHub's recursion guard for GITHUB_TOKEN). Release CI
+# re-validates versions and dependencies for anything that ships.
+
 name: Pull Request CI
 
 on:
   pull_request:
-    branches: [ main ]
+    branches: [main]
+
+concurrency:
+  group: pr-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  lint-and-test:
-    runs-on: ubuntu-22.04
-    env:
-      PKG_CONFIG_ALLOW_CROSS: 1
+  frontend:
+    name: Lint and test frontend
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Lint Frontend
+      - name: Lint frontend (tsc)
         run: npm run lint
 
-      - name: Test Frontend
+      - name: Test frontend (vitest)
         run: npm test
+
+  backend:
+    name: Lint backend (Rust)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -42,38 +65,55 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev
 
-      - name: Lint Backend (Rust)
+      - name: Lint backend (cargo clippy)
         run: cargo clippy
         working-directory: src-tauri
 
   build-check:
+    name: Build check (no bundle) with pinned dependencies
     runs-on: ubuntu-22.04
     env:
-      PKG_CONFIG_ALLOW_CROSS: 1
+      SCRCPY_DEPS_TARGET: linux
     steps:
       - uses: actions/checkout@v4
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
-
-      - name: Install dependencies
-        run: npm install
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev
 
       - name: Rust Cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
 
-      - name: Build Check
+      - name: Dependency download cache
+        uses: actions/cache@v4
+        with:
+          path: .deps-cache
+          key: scrcpy-deps-linux-${{ hashFiles('deps.config.json') }}
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Fetch and verify pinned scrcpy runtime
+        run: node scripts/fetch-scrcpy-deps.mjs --platform linux
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Smoke-test the staged binaries
+        run: |
+          src-tauri/scrcpy-bin/scrcpy --version | head -n 1
+          src-tauri/scrcpy-bin/adb --version | head -n 1
+
+      - name: Build check (tauri build, no bundling)
         run: npm run tauri build -- --no-bundle

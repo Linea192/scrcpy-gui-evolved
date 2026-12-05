@@ -1,0 +1,116 @@
+# Update Bundled scrcpy — keeps the bundled runtime fresh, automatically.
+#
+# Runs weekly (and on demand). It resolves the latest official scrcpy
+# release, and if it differs from the version pinned in deps.config.json it
+# downloads all platform assets, re-pins their SHA-256 checksums, validates
+# every platform end-to-end (extract + required-file checks), optionally
+# bumps the app patch version, and opens a pull request.
+#
+# Merging that PR automatically tags the new version and triggers Release
+# CI (see tag-on-version-bump-merge.yml), so the whole
+# "new scrcpy release -> updated installers" pipeline is one merge away.
+#
+# Safety properties, all by design:
+#   - downloads only from the official Genymobile GitHub release
+#   - every asset is SHA-256-pinned before it is ever trusted
+#   - broken upstream releases fail validation and never reach the PR
+#   - the PR is human-reviewed before anything is released
+
+name: Update Bundled scrcpy
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Re-pin even if the version is unchanged (refresh checksums)'
+        required: false
+        type: boolean
+        default: false
+      bump_version:
+        description: 'Also bump the app patch version so merging this PR cuts a release'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-bundled-scrcpy
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Check for a new scrcpy release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse to run outside main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Update Bundled scrcpy must run on main (this run was dispatched on ${GITHUB_REF})."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Update the pinned manifest
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          FORCE=""
+          if [ "${{ inputs.force }}" = "true" ]; then FORCE="--force"; fi
+          set +e
+          node scripts/fetch-scrcpy-deps.mjs --update-manifest $FORCE
+          code=$?
+          set -e
+          case "$code" in
+            0) echo "changed=true" >> "$GITHUB_OUTPUT" ;;
+            3) echo "changed=false" >> "$GITHUB_OUTPUT"; echo "Already up to date; no pull request needed." ;;
+            *) echo "::error::fetch-scrcpy-deps.mjs failed with exit code $code"; exit "$code" ;;
+          esac
+
+      - name: Read versions
+        if: steps.update.outputs.changed == 'true'
+        id: versions
+        run: |
+          echo "scrcpy=$(node -p "require('./deps.config.json').scrcpy.version")" >> "$GITHUB_OUTPUT"
+          echo "app=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Bump app patch version
+        if: steps.update.outputs.changed == 'true' && inputs.bump_version
+        id: bump
+        uses: ./.github/actions/bump-version
+        with:
+          bump_type: patch
+
+      - name: Create Pull Request
+        if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ github.token }}
+          commit-message: 'chore(deps): bundle scrcpy v${{ steps.versions.outputs.scrcpy }}'
+          committer: 'github-actions[bot] <github-actions[bot]@users.noreply.github.com>'
+          author: 'github-actions[bot] <github-actions[bot]@users.noreply.github.com>'
+          branch: 'chore/scrcpy-deps-v${{ steps.versions.outputs.scrcpy }}'
+          delete-branch: true
+          title: 'chore(deps): bundle scrcpy v${{ steps.versions.outputs.scrcpy }}'
+          body: |
+            The weekly dependency check found a new official scrcpy release.
+
+            - Bundled scrcpy: **v${{ steps.versions.outputs.scrcpy }}** (from [deps.config.json](deps.config.json), SHA-256 pinned and validated for every platform by `scripts/fetch-scrcpy-deps.mjs --update-manifest`)
+            ${{ inputs.bump_version && format('- App version bumped to patch release **v{0}** (merging will tag it and run Release CI)', steps.bump.outputs.new_version) || '- App version unchanged (no release will be cut automatically)' }}
+
+            Release CI validates the pinned assets again (download -> checksum -> extract -> required binaries) before building anything.
+
+            <sub>🤖 Scheduled by the *Update Bundled scrcpy* workflow.</sub>
+          labels: |
+            dependencies
+            automated

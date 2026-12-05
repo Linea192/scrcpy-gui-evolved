@@ -1,3 +1,16 @@
+# Bump Version — manual workflow that opens a version-bump pull request.
+#
+# Flow: dispatch this workflow -> review/merge the PR it opens ->
+# tag-on-version-bump-merge.yml tags main -> Release CI builds and drafts
+# the release. No PAT or custom secret is needed anywhere in this chain
+# (a PR authored with GITHUB_TOKEN does not trigger Pull Request CI on
+# itself, which is fine: Release CI re-validates versions from scratch).
+#
+# Everything the bump touches is updated consistently by the shared
+# .github/actions/bump-version composite action, which also cross-checks
+# package.json, package-lock.json, tauri.conf.json, Cargo.toml and
+# Cargo.lock before the PR is created.
+
 name: Bump Version
 
 on:
@@ -13,59 +26,53 @@ on:
           - minor
           - major
 
+permissions:
+  contents: write
+  pull-requests: write
+
 jobs:
   bump:
+    name: Open version-bump PR
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
     steps:
+      - name: Refuse to run outside main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Bump Version must run on main (this run was dispatched on ${GITHUB_REF})."
+          exit 1
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_TOKEN }} # Use a PAT to allow triggering other workflows
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
-      - name: Git Config
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: Bump package.json version
-        run: |
-          npm version ${{ github.event.inputs.bump_type }} --no-git-tag-version
-          NEW_VERSION=$(node -p "require('./package.json').version")
-          echo "NEW_VERSION=$NEW_VERSION" >> $GITHUB_ENV
-
-      - name: Update tauri.conf.json
-        run: |
-          # Use jq to update version in tauri.conf.json
-          jq ".version = \"${{ env.NEW_VERSION }}\"" src-tauri/tauri.conf.json > src-tauri/tauri.conf.json.tmp && mv src-tauri/tauri.conf.json.tmp src-tauri/tauri.conf.json
-
-      - name: Update Cargo.toml
-        run: |
-          # Use sed to update version in Cargo.toml [package] section
-          sed -i "s/^version = \".*\"/version = \"${{ env.NEW_VERSION }}\"/" src-tauri/Cargo.toml
+      - name: Bump versions
+        id: bump
+        uses: ./.github/actions/bump-version
+        with:
+          bump_type: ${{ inputs.bump_type }}
 
       - name: Create Pull Request
-        id: cpr
         uses: peter-evans/create-pull-request@v6
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: "chore: bump version to v${{ env.NEW_VERSION }}"
-          committer: "github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
-          author: "github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
-          branch: "chore/version-bump-v${{ env.NEW_VERSION }}"
-          title: "chore: bump version to v${{ env.NEW_VERSION }}"
+          token: ${{ github.token }}
+          commit-message: 'chore: bump version to v${{ steps.bump.outputs.new_version }}'
+          committer: 'github-actions[bot] <github-actions[bot]@users.noreply.github.com>'
+          author: 'github-actions[bot] <github-actions[bot]@users.noreply.github.com>'
+          branch: 'chore/version-bump-v${{ steps.bump.outputs.new_version }}'
+          delete-branch: true
+          title: 'chore: bump version to v${{ steps.bump.outputs.new_version }}'
           body: |
-            Bumping version to v${{ env.NEW_VERSION }}
-            - Bump type: ${{ github.event.inputs.bump_type }}
-            - Updated: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`
+            Bumping the app version to **v${{ steps.bump.outputs.new_version }}**.
+
+            - Bump type: `${{ inputs.bump_type }}`
+            - Updated by `.github/actions/bump-version`: `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`
+
+            **Merging this PR automatically tags `v${{ steps.bump.outputs.new_version }}` and runs Release CI**, which builds the installers (with the bundled scrcpy runtime) and prepares a draft release.
           labels: |
             version-bump
-            automated-pr
-
+            automated

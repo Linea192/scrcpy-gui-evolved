@@ -1,63 +1,256 @@
+# Release CI — builds and publishes ScrcpyGUI releases.
+#
+# The installers bundle the complete scrcpy runtime (scrcpy + adb +
+# scrcpy-server + required DLLs), pinned and SHA-256-verified through
+# deps.config.json / scripts/fetch-scrcpy-deps.mjs. Binaries land in
+# scrcpy-bin/ next to the app executable (see get_binary_path in
+# src-tauri/src/commands.rs), so a fresh install works with zero manual
+# dependency setup.
+#
+# Triggers:
+#   - push of a vX.Y.Z tag (manual or pushed from outside Actions)
+#   - workflow_dispatch on a tag ref (manual rebuild)
+#   - workflow_call from tag-on-version-bump-merge.yml (the automated
+#     version-bump pipeline). Automation pushes tags with the workflow
+#     GITHUB_TOKEN, which (by design) does not trigger `push` events, so the
+#     automated path calls this workflow explicitly and passes the tag.
+#
+# The tag must match the app version in package.json, tauri.conf.json and
+# Cargo.toml; the validate job enforces that before anything is built.
+#
+# No PAT/secrets are required: everything runs on the built-in GITHUB_TOKEN.
+
 name: Release CI
 
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag to build (vX.Y.Z)'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
 
 jobs:
-  publish:
-    permissions:
-      contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: 'macos-latest'
-            args: '--target universal-apple-darwin'
-          - platform: 'ubuntu-22.04'
-            args: ''
-          - platform: 'windows-latest'
-            args: ''
-
-    runs-on: ${{ matrix.platform }}
+  validate:
+    name: Validate tag, versions and pinned dependencies
+    runs-on: ubuntu-latest
     env:
-      PKG_CONFIG_ALLOW_CROSS: 1
+      SCRCPY_DEPS_TARGET: linux
     steps:
+      - name: Require a tag ref
+        if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag'
+        run: |
+          echo "::error::Release CI must run on a tag ref (refs/tags/vX.Y.Z); this run was dispatched on ${GITHUB_REF}."
+          exit 1
+
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: 'npm'
+
+      - name: Resolve and cross-check versions
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          case "$TAG" in
+            v*) V="${TAG#v}" ;;
+            *) echo "::error::Tag must start with 'v' (got '$TAG')" && exit 1 ;;
+          esac
+          PKG=$(node -p "require('./package.json').version")
+          CONF=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          CARGO=$(sed -n 's/^version = "\(.*\)".*/\1/p' src-tauri/Cargo.toml | head -n1)
+          echo "tag=$TAG app=$PKG (package.json) / $CONF (tauri.conf.json) / $CARGO (Cargo.toml)"
+          if [ "$V" != "$PKG" ] || [ "$V" != "$CONF" ] || [ "$V" != "$CARGO" ]; then
+            echo "::error::Version mismatch: tag '$TAG' must equal package.json ($PKG), tauri.conf.json ($CONF) and Cargo.toml ($CARGO). Run the 'Bump Version' workflow."
+            exit 1
+          fi
+
+      - name: Verify pinned scrcpy runtime
+        run: node scripts/fetch-scrcpy-deps.mjs --platform linux
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows (x64, NSIS + MSI, bundled runtime)
+            os: windows-latest
+            args: ''
+            deps_target: windows
+            rust_targets: ''
+          - name: Linux (x86_64, deb + AppImage, bundled runtime)
+            os: ubuntu-22.04  # oldest supported image for glibc compatibility; fully retired 2027-04-17, then move to ubuntu-24.04
+            args: ''
+            deps_target: linux
+            rust_targets: ''
+          - name: macOS (Apple Silicon, bundled runtime)
+            os: macos-latest
+            args: '--target aarch64-apple-darwin'
+            deps_target: macos-aarch64
+            rust_targets: 'aarch64-apple-darwin'
+          - name: macOS (Intel, bundled runtime)
+            os: macos-latest
+            args: '--target x86_64-apple-darwin'
+            deps_target: macos-x86_64
+            rust_targets: 'x86_64-apple-darwin'
+    runs-on: ${{ matrix.os }}
+    env:
+      # The macOS jobs cross-compile on an arm64 runner; beforeBuildCommand
+      # re-runs the fetch script during the build, so pin the staging target
+      # to the architecture actually being built.
+      SCRCPY_DEPS_TARGET: ${{ matrix.deps_target }}
+      # Linux/AppImage portability flags used by the project's build:linux.
+      NO_STRIP: 1
+      LINUXDEPLOY_EXCLUDE_LIBS: libwayland-client.so.0:libwayland-cursor.so.0:libwayland-egl.so.1:libwayland-server.so.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
           cache: 'npm'
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.rust_targets }}
 
       - name: Rust Cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
 
-      - name: Install Linux dependencies (ubuntu only)
-        if: matrix.platform == 'ubuntu-22.04'
+      - name: Dependency download cache
+        uses: actions/cache@v4
+        with:
+          path: .deps-cache
+          key: scrcpy-deps-${{ matrix.deps_target }}-${{ hashFiles('deps.config.json') }}
+
+      - name: Install Linux dependencies
+        if: matrix.os == 'ubuntu-22.04'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev
 
       - name: Install frontend dependencies
-        run: npm install
+        run: npm ci
 
-      - uses: tauri-apps/tauri-action@v0
+      - name: Fetch and verify bundled scrcpy runtime
+        run: node scripts/fetch-scrcpy-deps.mjs --platform ${{ matrix.deps_target }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Build and upload installers
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           tagName: v__VERSION__ # tauri-action replaces this with the app version
           releaseName: 'ScrcpyGUI v__VERSION__'
-          releaseBody: 'See the assets below for the release.'
+          releaseBody: |-
+            Installers for Windows, Linux and macOS — each one bundles the
+            complete scrcpy runtime (scrcpy, adb, scrcpy-server and all
+            required libraries), so nothing has to be installed manually.
+
+            - **Windows**: `*-setup.exe` (per-user NSIS installer) or `*.msi`,
+              plus `*-portable.zip` (no installation required).
+            - **Linux**: `*.AppImage` or `*.deb`.
+            - **macOS**: pick the `aarch64` dmg for Apple Silicon or `x86_64`
+              for Intel Macs.
+            - Verify downloads against `SHA256SUMS.txt`.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+
+      # Windows only: also ship a portable zip (raw exe + scrcpy-bin, no
+      # installer, no admin rights, no registry footprint).
+      - name: Build portable bundle (Windows)
+        if: matrix.deps_target == 'windows'
+        shell: pwsh
+        run: |
+          npm run tauri build -- --no-bundle
+          $version = "${{ steps.ver.outputs.version }}"
+          # The compiled binary is named after the Cargo package; depending
+          # on the Tauri version it may also be renamed to the product name.
+          $exe = @(
+            "src-tauri/target/release/scrcpy-gui-v3.exe",
+            "src-tauri/target/release/ScrcpyGUI.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { throw "built executable not found in src-tauri/target/release" }
+          New-Item -ItemType Directory -Force -Path portable | Out-Null
+          Copy-Item $exe "portable/ScrcpyGUI.exe"
+          Copy-Item "src-tauri/scrcpy-bin" "portable/scrcpy-bin" -Recurse
+          @'
+          ScrcpyGUI (portable build)
+          ==========================
+
+          No installation required: extract anywhere and run ScrcpyGUI.exe.
+
+          The scrcpy-bin/ folder next to the executable contains the bundled
+          official scrcpy runtime (scrcpy, adb, scrcpy-server and required
+          libraries). See scrcpy-bin/DEPS-INFO.txt for versions and checksums.
+
+          Everything stays in this folder; delete it to uninstall.
+          '@ | Set-Content -Path "portable/README-PORTABLE.txt"
+          Compress-Archive -Path portable/* -DestinationPath "ScrcpyGUI_${version}_x64-portable.zip" -Force
+
+      - name: Attach portable bundle to the release
+        if: matrix.deps_target == 'windows'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "${{ steps.ver.outputs.tag }}" \
+            "ScrcpyGUI_${{ steps.ver.outputs.version }}_x64-portable.zip" --clobber
+
+  sums:
+    name: Publish SHA-256 checksums
+    needs: [validate, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download assets and publish SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          mkdir -p assets
+          gh release download "$TAG" --dir assets --clobber
+          rm -f assets/SHA256SUMS.txt assets/SHA256SUMS.txt.asc
+          (
+            cd assets
+            sha256sum * > ../SHA256SUMS.txt
+          )
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt --clobber
