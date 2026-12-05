@@ -1,6 +1,6 @@
-import type { Translations } from './en';
+import type { DeepPartial, Translations } from './en';
 
-export const zhTW: Translations = {
+export const zhTW: DeepPartial<Translations> = {
   languages: {
     en: 'English',
     fr: 'Français',

@@ -1,6 +1,6 @@
-import type { Translations } from './en';
+import type { DeepPartial, Translations } from './en';
 
-export const id: Translations = {
+export const id: DeepPartial<Translations> = {
 languages: {
     en: 'Anglais',
     fr: 'Français',

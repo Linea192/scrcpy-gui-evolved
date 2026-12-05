@@ -1,7 +1,7 @@
-import type { Translations } from './en';
+import type { DeepPartial, Translations } from './en';
 
 // Russian translations.
-export const ru: Translations = {
+export const ru: DeepPartial<Translations> = {
   languages: {
     en: 'Anglais',
     fr: 'Français',

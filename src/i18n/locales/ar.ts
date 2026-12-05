@@ -1,9 +1,9 @@
 // Arabic translations
 // Mirrors the English locale keys.
 
-import type { Translations } from './en';
+import type { DeepPartial, Translations } from './en';
 
-export const ar: Translations = {
+export const ar: DeepPartial<Translations> = {
    languages: {
     en: 'English',
     fr: 'Français',

@@ -315,5 +315,227 @@ export const zhCN: Translations = {
         installingApk: '[系统] 正在向 {device} 安装 APK：{filePath}...',
         adbPrefix: '[ADB] {message}',
         commandFailed: '[错误] 命令执行失败：{error}'
+    },
+    tabs: {
+        sectionNav: '主导航',
+        home: '主页',
+        scrcpy: '投屏',
+        root: 'Root',
+        dex: 'DEX',
+        settings: '设置'
+    },
+    home: {
+        noDevice: '尚未选择设备',
+        noDeviceHint: '在侧栏选择（或连接）一台设备，设备概览会自动显示在这里。',
+        overviewTitle: '设备概览',
+        specsTitle: '设备详情',
+        wireless: '无线',
+        usb: 'USB',
+        emulatorConn: '模拟器',
+        battery: '电池',
+        architecture: '架构',
+        resolution: '分辨率',
+        density: '像素密度',
+        build: '版本号',
+        securityPatch: '安全补丁',
+        sdk: 'Android API',
+        buildType: '构建类型',
+        serial: '序列号'
+    },
+    root: {
+        title: 'Root 状态',
+        noDevice: '在侧栏选择一台设备以检查其 root 能力。',
+        status: {
+            rooted: '已 Root',
+            not_rooted: '未 Root',
+            available_not_authorized: '可 Root — 尚未授权',
+            manager_detected: '检测到 Root 管理器',
+            bootloader_locked: '引导加载器已锁定',
+            unknown: 'Root 状态未知',
+            noDevice: '无设备',
+            error: '检测失败'
+        },
+        buildType: '构建类型',
+        bootloader: '引导加载器',
+        locked: '已锁定',
+        unlocked: '已解锁',
+        unknown: '未知',
+        manager: 'Root 管理器',
+        adbRootCapable: '可使用 adb root',
+        adbRootCapableHint: 'userdebug/eng 构建 — `adb root` 无需 su 即可获取 root shell',
+        evidence: '检测依据',
+        emulator: {
+            title: '检测到模拟器',
+            unknown: 'Android 虚拟设备',
+            disclaimer: '以上为该环境受支持的操作。如果无法通过受支持的设置开启 root，那是镜像或厂商构建的硬性限制，请勿尝试用漏洞绕过。',
+            guide: {
+                avd: [
+                    '这是一台 Android Studio 模拟器（AVD）。',
+                    '能否 root 取决于系统镜像类型："Google APIs" 镜像自带 su，"Google Play" 镜像无法 root。',
+                    '需要可 root 的 AVD 时，请在 AVD 管理器中新建虚拟设备并选择 "Google APIs"（或 AOSP）镜像 — 每个设备的镜像类型都有标注。',
+                    '检查镜像的方法：打开 AVD 管理器，点击设备旁的铅笔图标查看镜像信息，或运行 `adb shell getprop ro.build.type` — "userdebug" 镜像可以使用 `adb root`。',
+                    '`adb root` 会在 userdebug/eng 镜像上以 root 身份重启 adbd；对 "user"（量产）镜像无效。',
+                    '更换镜像意味着重新创建 AVD — 数据不会迁移。'
+                ],
+                genymotion: [
+                    '这是一台 Genymotion 虚拟设备。',
+                    'Genymotion 桌面版的大多数镜像开箱即支持 root：打开设备设置，勾选 "Root access" 选项（Android 7+ 镜像可能需要切换 ADB 模式）。',
+                    '较新的 Genymotion 版本中，该选项位于设备的 设置 → 系统 → Root 访问。',
+                    '切换 root 后需要在 Genymotion 中重启设备才能生效。',
+                    '如果所在版本/镜像没有该选项，说明该镜像不支持 root — 请改用其他镜像，不要强行开启。'
+                ],
+                bluestacks: [
+                    '这是一台 BlueStacks 实例。',
+                    'BlueStacks 5 内置 root 开关：打开（BlueStacks 自身的）设置 → 高级/偏好设置，按实例开启 "Android Debug Bridge" 和 root 权限。',
+                    'BlueStacks 4 在偏好设置中有类似的 "Root access" 开关。',
+                    '多实例管理器：root 设置按实例生效，请配置你实际连接的那个实例。',
+                    '部分 BlueStacks 版本（尤其是 Google Play 保护版）完全不允许 root — 这是该版本的硬性限制。'
+                ],
+                ldplayer: [
+                    '这是一台雷电模拟器（LDPlayer）实例。',
+                    '雷电模拟器在其自身设置中提供 root 开关：打开雷电设置 → 高级设置 → 开启 "Root 权限"（ADB 调试也在此开启）。',
+                    '更改 root 设置后请重启模拟器。',
+                    '雷电 9 将该开关放在 "高级设置" 里；如果找不到，说明你的版本/镜像不支持 root — 用官方安装包重装即可恢复标准选项。'
+                ],
+                nox: [
+                    '这是一台夜神模拟器（NoxPlayer）实例。',
+                    '夜神的 root 开关在系统设置中：打开安卓桌面 → 设置 → 打开 "Root"，然后重启实例。',
+                    '部分版本也可以从夜神工具栏的齿轮图标开启 root。',
+                    '如果找不到 root 开关，说明你的夜神版本/镜像已禁用它 — 请换用其他镜像，不要使用来源不明的 root 包。'
+                ],
+                memu: [
+                    '这是一台逍遥模拟器（MEmu）实例。',
+                    '逍遥按实例提供 root：打开 MEmu 多开器 → 该实例的设置 → 常规，开启 "Root" 模式。',
+                    '更改 root 后请重启实例。',
+                    '通过 Google Play 认证的逍遥 Play 7/8 镜像可能锁定该实例的 root；需要 root 时请创建非 Play 实例。'
+                ],
+                unknown: [
+                    '检测到 Android 虚拟环境，但无法确定具体是哪款模拟器。',
+                    '大多数桌面模拟器都在其自身设置（而非安卓设置）中提供 root — 请查找 "root"、"ADB" 或 "调试" 相关开关。',
+                    '如果模拟器没有受支持的 root 选项，就无法从这里开启 — 请勿使用来源不明的 root 包。'
+                ]
+            }
+        },
+        feasibility: {
+            title: '这台设备可以 Root 吗？',
+            class1: '有官方文档的方法',
+            class2: '可行，但有附加条件',
+            class3: '无可靠的受支持方法',
+            class4: '信息不足',
+            requirements: '前提条件',
+            tools: '所需工具',
+            files: '所需文件',
+            factoryReset: '解锁会清空全部数据',
+            docs: '官方文档',
+            noMethod: '未找到该厂商有文档记录的可靠 root 方法。请勿使用未知漏洞或来路不明的 root APK。',
+            disclaimer: '以上是基于厂商公开立场与设备上报状态的评估，并非保证。本应用绝不会解锁、刷写或重启你的设备。'
+        },
+        managerTitle: 'Root 管理器',
+        noManagerDetected: '未检测到 root 管理器（Magisk / KernelSU / APatch）。',
+        openManager: '打开 {manager}',
+        modulesNeedRoot: '列出模块需要已授权的 root — 请在设备上完成授权后刷新。',
+        noModules: '未安装任何模块。',
+        loadModules: '列出已安装模块',
+        enabled: '已启用',
+        disabled: '已停用',
+        performance: {
+            title: '性能优化',
+            description: '开启后显示性能配置档。每项修改都会先检测能力、保存快照、仅在受支持处生效、写入后回读校验，并且可恢复 — 绝不触碰温控保护。',
+            profile: {
+                balanced: '均衡',
+                performance: '性能',
+                gaming: '游戏',
+                battery_saver: '省电',
+                custom: '自定义'
+            },
+            customHint: '自定义模式以当前值作为基线不做改动 — 通过上方配置档调整后，再重新校验。',
+            applyCustom: '重新应用并校验',
+            results: '已应用的修改（写入后已校验）',
+            verified: '已校验',
+            unverified: '未校验',
+            skipped: '已跳过',
+            cpus: '{n} 个 CPU 核心',
+            governor: '调度器',
+            zram: 'zRAM',
+            fixedPerfSupported: '支持固定性能模式'
+        },
+        victor: {
+            title: 'Victor 模块',
+            installedActive: '已安装并生效',
+            unverifiedNotice: '开关反映模块的真实安装状态。由于 Victor 模块的官方来源尚未核实，自动安装目前处于停用状态。',
+            officialSource: '官方来源（URL）',
+            installDisabled: '在维护者配置并核实模块官方来源之前，自动安装保持关闭。本应用绝不刷写未知或未核实的压缩包。',
+            installDisabledTitle: '官方来源核实前，安装保持停用',
+            remove: '移除模块',
+            removeHint: '标记为移除（下次重启生效）',
+            confirmTitle: '移除 Victor 模块？',
+            confirmBody: '将使用标准的 root 管理器机制将模块标记为移除，改动在下次重启时生效 — 本应用绝不会自行重启设备。',
+            confirmRemove: '标记移除'
+        }
+    },
+    dex: {
+        title: 'DEX 桌面',
+        description: '开启 DEX，把连接的设备变成桌面工作区：scrcpy 会打开一个可调尺寸的虚拟显示器，应用可直接启动到其中，媒体与文件也都能在这里控制。',
+        noDevice: '在侧栏选择一台设备以开始桌面会话。',
+        running: '桌面运行中',
+        start: '启动桌面会话',
+        startHint: '启动虚拟显示器工作区',
+        stopHint: '停止桌面会话',
+        workspaceSize: '工作区尺寸',
+        dpi: 'DPI',
+        customSize: '自定义尺寸',
+        launchedOnDisplay: '已启动到桌面显示器（id {id}）',
+        launchedOnMain: '虚拟显示器未运行 — 应用已在设备主屏打开',
+        launchFailed: '启动失败',
+        launcher: {
+            title: '应用启动器',
+            search: '搜索已安装应用…',
+            emptyHint: '点击刷新以列出设备上已安装的应用。',
+            noResults: '没有匹配的应用。',
+            launch: '启动',
+            stop: '停止',
+            noDesktopNote: '请先启动桌面会话 — 没有虚拟显示器时，应用会在设备主屏打开。'
+        },
+        media: {
+            title: '媒体控制',
+            nowPlaying: '正在播放',
+            nowPlayingRefresh: '检测',
+            noSession: '无活动的媒体会话',
+            note: '控制键会送达当前活动的媒体会话，与实体媒体键完全一致。'
+        },
+        fm: {
+            title: '文件管理器',
+            up: '上一级',
+            newFolder: '新建文件夹',
+            upload: '上传到下载目录',
+            empty: '打开共享存储以浏览设备文件。',
+            emptyDir: '此文件夹为空。',
+            listFailed: '无法列出该文件夹',
+            deleteFailed: '删除失败',
+            mkdirFailed: '创建文件夹失败',
+            pullFailed: '下载失败',
+            download: '下载到电脑',
+            delete: '删除',
+            scopeNote: '浏览范围仅限设备共享存储（/sdcard），并遵循 Android 的存储权限。',
+            confirmDeleteTitle: '从设备删除？',
+            confirmDeleteBody: '删除"{name}"？',
+            confirmDeleteDir: '整个文件夹及其内容都会被删除。',
+            confirmDelete: '删除'
+        }
+    },
+    settings: {
+        appearance: '外观',
+        language: '语言',
+        appData: '应用数据',
+        restartOnboarding: '重新运行设置向导',
+        clearHistory: '清除连接历史',
+        about: '关于',
+        aboutNote: '高品质、高性能的 Android 控制体验。基于 Tauri、React 与 Rust 构建；scrcpy 运行时已内置于每个安装包中。',
+        engine: {
+            title: 'Scrcpy 引擎',
+            found: '就绪',
+            missing: '未找到',
+            hint: '指定一个包含 scrcpy / adb 的文件夹，或使用内置运行时。系统已装的 ADB 绝不会被覆盖。'
+        }
     }
 };

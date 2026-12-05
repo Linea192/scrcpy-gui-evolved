@@ -18,7 +18,8 @@ ScrcpyGUI v4 is a modern, feature-rich GUI for [scrcpy](https://github.com/Genym
 
 - **✨ Best Looking GUI**: A stunning, modern interface with smooth animations and a premium look and feel.
 - **🎨 Custom Theme Engine**: 5 premium, hand-crafted themes including **Ultraviolet**, **Astro**, **Carbon**, **Emerald**, and **Bloodmoon** to match your workspace setup.
-- **🔄 Automated Binary Updates**: Deep-integrated system that automatically checks if your local `scrcpy` binary is outdated compared to Genymobile's latest official release, prompting you with a beautiful one-click update modal.
+- **📦 Bundled Runtime — Zero Manual Setup**: The installers ship with the complete official scrcpy runtime (scrcpy, adb, scrcpy-server and all required libraries) built in, pinned and SHA-256-verified by [GitHub Actions](.github/workflows/release.yml). No manual downloads, no PATH configuration — and a portable no-install zip for Windows as well.
+- **🔄 Automated Binary Updates**: Deep-integrated system that automatically checks if your local `scrcpy` binary is outdated compared to Genymobile's latest official release, prompting you with a beautiful one-click update modal — plus a [weekly CI workflow](.github/workflows/update-dependencies.yml) that keeps freshly-built installers bundled with the newest scrcpy automatically.
 - **🎮 Precision Input (OTG)**:
   - **HID Keyboard**: Native hardware simulation for international layouts and special characters.
   - **HID Mouse**: Zero-lag, high-precision cursor control for a "native desktop" feel.
@@ -37,6 +38,9 @@ ScrcpyGUI v4 is a modern, feature-rich GUI for [scrcpy](https://github.com/Genym
   - **Keep Active**: Periodic user activity simulator preventing device sleep without changing global settings.
 - **📁 Fluid File Management**:
   - Drag & drop APK installation or file pushing directly to `/sdcard/Download/`.
+- **🛡️ Root Management Center**: A dedicated Root tab that detects real root (via an actual `su` grant — never just the existence of a `su` file), identifies Magisk / KernelSU / APatch with versions, reads the bootloader state, recognizes emulators (AVD, Genymotion, BlueStacks, LDPlayer, Nox, MEmu) with environment-specific rooting guidance, estimates rooting feasibility per manufacturer with honest classifications, lists installed root modules, and ships a **Performance Optimization** toggle with snapshot → apply → verify → restore profiles (Balanced / Performance / Gaming / Battery Saver / Custom).
+- **🖥️ DEX Desktop**: An independent DEX tab that turns the connected device into a desktop workspace — a resizable scrcpy virtual display, an app launcher that starts apps straight onto that display, hardware-key media transport controls, and a shared-storage file manager (browse, download, upload, delete, new folder).
+- **🏠 Home Dashboard & Settings**: A live device overview (model, Android version, battery, resolution, density, ABI, build, security patch, connection type) plus a Settings tab consolidating theme, language, colour mode, the scrcpy engine path and app data. The app remembers your last tab and device.
 - **🖼️ Premium UX**:
   - **Splash Screen**: Zero-flicker, themed startup experience.
   - **Smart Folder Picker**: Automatically falls back to local `scrcpy-bin` or application executable directories when browsing folders.
@@ -54,14 +58,21 @@ To learn how to enable **USB Debugging**, set up **Wireless Pairing**, or instal
 ## 🛠️ Development
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) (v18+)
+- [Node.js](https://nodejs.org/) (v20.19+, 22 LTS recommended)
 - [Rust](https://rust-lang.org/) & Cargo
 - [Tauri v2 Prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ### Build Instructions
 1. `npm install`
 2. `npm run tauri dev` (Development)
-3. `npm run tauri build` (Production)
+3. `npm run tauri build` (Production — fetches and bundles the pinned scrcpy/adb runtime automatically)
+4. `npm run deps` (Optionally stage the pinned scrcpy/adb runtime manually; `npm run deps:update` re-pins it to the latest official release)
+
+Detailed guides: **[Building locally](docs/BUILD.md)** · **[CI/CD & releases](docs/CI-CD.md)**
+
+## 🤖 Continuous Delivery
+
+Every pull request is linted, tested and build-checked by [Pull Request CI](.github/workflows/pull_request.yml). Cutting a release is a one-click operation: the **Bump Version** workflow opens a PR, merging it tags the release, and [Release CI](.github/workflows/release.yml) builds the Windows installers (+ portable zip), Linux deb/AppImage and macOS dmg files — each bundling the SHA-256-verified official scrcpy runtime — and drafts the GitHub release. A scheduled workflow keeps the bundled runtime up to date automatically. See **[docs/CI-CD.md](docs/CI-CD.md)** for the full pipeline.
 
 ## ❄️ NixOS Installation (flakes)
 

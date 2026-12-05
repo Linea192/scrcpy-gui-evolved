@@ -11,6 +11,11 @@ import Footer from "./components/Footer";
 import ErrorBoundary from "./components/ErrorBoundary";
 import OnboardingModal from "./components/OnboardingModal";
 import ThemedModal from "./components/ThemedModal";
+import TabBar, { loadMainTab, saveMainTab, type MainTab } from "./components/TabBar";
+import HomeDashboard from "./components/HomeDashboard";
+import RootPanel from "./components/RootPanel/RootPanel";
+import DexPanel from "./components/DexPanel/DexPanel";
+import SettingsPanel from "./components/SettingsPanel";
 import { useScrcpy } from "./hooks/useScrcpy";
 import { getVersion } from '@tauri-apps/api/app';
 import { useI18n } from "./i18n";
@@ -80,6 +85,14 @@ function App() {
   const [appVersion, setAppVersion] = useState("3.3.0");
   const [lastCheckedPath, setLastCheckedPath] = useState<string | undefined>(undefined);
   const [hasCheckedUpdate, setHasCheckedUpdate] = useState(false);
+  // Main section navigation; restored from the last session (spec §3: the
+  // app remembers the last selected tab and device).
+  const [mainTab, setMainTab] = useState<MainTab>(loadMainTab);
+
+  const changeMainTab = (tab: MainTab) => {
+    setMainTab(tab);
+    saveMainTab(tab);
+  };
 
   const showAlert = (
     title: string,
@@ -331,61 +344,134 @@ function App() {
           />
 
           <div className="flex-1 overflow-y-auto flex flex-col pt-6 custom-scrollbar">
-            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 px-6 pb-6">
-              <div className="lg:col-span-3 flex flex-col">
-                <div className="transition-all duration-700">
-                  <Sidebar
-                    devices={devices}
-                    deviceModels={deviceModels}
-                    deviceFriendlyNames={deviceFriendlyNames}
-                    runningDevices={runningDevices}
-                    onRefresh={handleRefresh}
-                    onKillAdb={handleKillAdb}
-                    selectedDevice={activeDevice}
-                    onSelectDevice={setActiveDevice}
-                    onPair={pairDevice}
-                    onConnect={connectDevice}
-                    isRefreshing={isRefreshing}
-                    onFilePush={handleFileBrowse}
-                    historyDevices={historyDevices}
-                    clearHistory={clearHistory}
-                    mdnsDevices={mdnsDevices}
-                  />
-                </div>
-              </div>
+            <TabBar active={mainTab} onChange={changeMainTab} />
 
-              <div className="lg:col-span-6 flex flex-col gap-6 relative z-20">
-                <div className="relative z-30">
-                  <ControlPanel
-                    config={config}
-                    setConfig={setConfig}
-                    onStart={handleStart}
-                    onStop={handleStop}
-                    isRunning={sessionRunning}
-                    detectedCameras={detectedCameras}
-                    renderDriverSupport={renderDriverSupport}
-                    onListOptions={(arg) => {
-                      if (activeDevice) {
-                        listScrcpyOptions(activeDevice, arg);
-                      }
-                    }}
-                  />
+            {mainTab === 'scrcpy' ? (
+              <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 px-6 pb-6">
+                <div className="lg:col-span-3 flex flex-col">
+                  <div className="transition-all duration-700">
+                    <Sidebar
+                      devices={devices}
+                      deviceModels={deviceModels}
+                      deviceFriendlyNames={deviceFriendlyNames}
+                      runningDevices={runningDevices}
+                      onRefresh={handleRefresh}
+                      onKillAdb={handleKillAdb}
+                      selectedDevice={activeDevice}
+                      onSelectDevice={setActiveDevice}
+                      onPair={pairDevice}
+                      onConnect={connectDevice}
+                      isRefreshing={isRefreshing}
+                      onFilePush={handleFileBrowse}
+                      historyDevices={historyDevices}
+                      clearHistory={clearHistory}
+                      mdnsDevices={mdnsDevices}
+                    />
+                  </div>
                 </div>
-                <div className="relative z-10">
-                  <LogPanel
-                    logs={logs}
-                    onClear={clearLogs}
-                    onAddLog={(msg) => setLogs((prev: string[]) => [...prev.slice(-100), msg])}
-                    onRunCommand={runTerminalCommand}
-                  />
-                </div>
-              </div>
 
-              <div className="lg:col-span-3 flex flex-col gap-6">
-                <SessionBehavior config={config} setConfig={setConfig} />
-                <ShortcutsPanel />
+                <div className="lg:col-span-6 flex flex-col gap-6 relative z-20">
+                  <div className="relative z-30">
+                    <ControlPanel
+                      config={config}
+                      setConfig={setConfig}
+                      onStart={handleStart}
+                      onStop={handleStop}
+                      isRunning={sessionRunning}
+                      detectedCameras={detectedCameras}
+                      renderDriverSupport={renderDriverSupport}
+                      onListOptions={(arg) => {
+                        if (activeDevice) {
+                          listScrcpyOptions(activeDevice, arg);
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="relative z-10">
+                    <LogPanel
+                      logs={logs}
+                      onClear={clearLogs}
+                      onAddLog={(msg) => setLogs((prev: string[]) => [...prev.slice(-100), msg])}
+                      onRunCommand={runTerminalCommand}
+                    />
+                  </div>
+                </div>
+
+                <div className="lg:col-span-3 flex flex-col gap-6">
+                  <SessionBehavior config={config} setConfig={setConfig} />
+                  <ShortcutsPanel />
+                </div>
               </div>
-            </div>
+            ) : (
+              /* Home / Root / DEX / Settings: the device sidebar stays as the
+                 shared device context; the panel takes the wider content
+                 area. Root and DEX refresh automatically from activeDevice. */
+              <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 px-6 pb-6">
+                <div className="lg:col-span-3 flex flex-col">
+                  <div className="transition-all duration-700">
+                    <Sidebar
+                      devices={devices}
+                      deviceModels={deviceModels}
+                      deviceFriendlyNames={deviceFriendlyNames}
+                      runningDevices={runningDevices}
+                      onRefresh={handleRefresh}
+                      onKillAdb={handleKillAdb}
+                      selectedDevice={activeDevice}
+                      onSelectDevice={setActiveDevice}
+                      onPair={pairDevice}
+                      onConnect={connectDevice}
+                      isRefreshing={isRefreshing}
+                      onFilePush={handleFileBrowse}
+                      historyDevices={historyDevices}
+                      clearHistory={clearHistory}
+                      mdnsDevices={mdnsDevices}
+                    />
+                  </div>
+                </div>
+
+                <div className="lg:col-span-9 flex flex-col gap-6 relative z-20">
+                  {mainTab === 'home' && (
+                    <HomeDashboard
+                      activeDevice={activeDevice}
+                      customPath={config.scrcpyPath}
+                      deviceLabel={deviceFriendlyNames[activeDevice] || deviceModels[activeDevice]}
+                    />
+                  )}
+                  {mainTab === 'root' && (
+                    <RootPanel
+                      activeDevice={activeDevice}
+                      customPath={config.scrcpyPath}
+                    />
+                  )}
+                  {mainTab === 'dex' && (
+                    <DexPanel
+                      activeDevice={activeDevice}
+                      customPath={config.scrcpyPath}
+                      config={config}
+                      setConfig={setConfig}
+                      runScrcpy={runScrcpy}
+                      stopScrcpy={stopScrcpy}
+                      runningDevices={runningDevices}
+                    />
+                  )}
+                  {mainTab === 'settings' && (
+                    <SettingsPanel
+                      theme={theme}
+                      setTheme={setTheme}
+                      colorMode={colorMode}
+                      setColorMode={setColorMode}
+                      binaryFound={scrcpyStatus.found}
+                      binaryPath={config.scrcpyPath}
+                      onSetPath={handleSetPath}
+                      onResetPath={handleResetPath}
+                      onRestartOnboarding={() => setIsOnboardingOpen(true)}
+                      onClearHistory={clearHistory}
+                      appVersion={appVersion}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
 
             <Footer version={appVersion} />
           </div>

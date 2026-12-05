@@ -1,7 +1,7 @@
 {
   "name": "scrcpy-gui-v3",
   "private": true,
-  "version": "4.1.0",
+  "version": "4.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite dev",
@@ -10,6 +10,8 @@
     "tauri": "tauri",
     "test": "vitest run",
     "lint": "tsc --noEmit",
+    "deps": "node scripts/fetch-scrcpy-deps.mjs --allow-missing",
+    "deps:update": "node scripts/fetch-scrcpy-deps.mjs --update-manifest",
     "build:linux": "NO_STRIP=1 APPIMAGE_EXTRACT_AND_RUN=1 LINUXDEPLOY_EXCLUDE_LIBS=libwayland-client.so.0:libwayland-cursor.so.0:libwayland-egl.so.1:libwayland-server.so.0 npm run tauri build"
   },
   "dependencies": {

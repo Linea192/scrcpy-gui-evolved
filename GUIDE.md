@@ -21,17 +21,17 @@ Before using ScrcpyGUI, ensure you have the following:
 - **Android Device**: Running Android 5.0 or higher (Android 12+ required for Camera Mode, Android 11+ for Desktop Mode).
 - **USB Cable**: A high-quality data cable (avoid charging-only cables).
 - **PC**: Windows, macOS, or Linux.
-- **Scrcpy Binaries**: The app can download these for you automatically, but you can also provide your own.
+- **Scrcpy Binaries**: **Already included** — the installers ship with the complete official scrcpy runtime (scrcpy, adb, scrcpy-server and all required libraries). You can still provide your own binaries via a custom folder at any time.
 
 ---
 
 ## 🚀 Installation Guide
 
 ### 🪟 Windows
-1. Download the latest `.exe` or `.msi` from the [Releases](https://github.com/kil0bit-kb/scrcpy-gui/releases) page.
-2. Run the installer or standalone executable.
-3. **Smart Setup**: On the first launch, ScrcpyGUI will detect if you have `scrcpy` installed. If not, it will offer a one-click download.
-4. **Automated Updates**: When launched, ScrcpyGUI v4 will automatically check your installed version against Genymobile's latest official release and prompt you with a beautiful one-click update modal if a new version is available.
+1. Download the latest `*-setup.exe` (or `.msi`) from the [Releases](https://github.com/kil0bit-kb/scrcpy-gui/releases) page. Prefer the **portable** `*-portable.zip` if you want no installation at all — just extract and run.
+2. Run the installer. No admin rights are required (per-user install), and everything the app needs — including `scrcpy`, `adb` and `scrcpy-server` — is installed with it.
+3. Verify the bundled runtime at any time: the installed `scrcpy-bin` folder next to `ScrcpyGUI.exe` contains a `DEPS-INFO.txt` listing the exact scrcpy version, source URL and SHA-256 checksums.
+4. **Smart Setup & Automated Updates**: The app continuously checks your bundled/local `scrcpy` against Genymobile's latest official release and offers a beautiful one-click update modal when a newer one is available.
 
 ### 🍎 macOS
 1. Download the `.dmg` file matching your architecture (**Intel** or **Apple Silicon/M1/M2**).
@@ -41,7 +41,7 @@ Before using ScrcpyGUI, ensure you have the following:
    - Scroll down to "Security" and click **Open Anyway**.
 
 ### 🐧 Linux
-1. Download the `.AppImage` or `.deb` package.
+1. Download the `.AppImage` or `.deb` package. Both bundle the official scrcpy runtime (`scrcpy`, `adb`, `scrcpy-server`), so no separate scrcpy/adb installation is needed.
 2. **AppImage**: Right-click -> Properties -> Permissions -> **Allow executing file as program**. Double-click to run.
 3. **Dependencies**: Ensure you have the following installed if you encounter issues:
    ```bash
@@ -129,6 +129,31 @@ Renderer choices are **capability-aware**:
 ### 📂 File Transfers & APKs
 - **Install Apps**: Just drag an `.apk` file from your PC and drop it anywhere into the ScrcpyGUI window.
 - **Transfer Files**: Drag any file into the window to automatically push it to your device's `/sdcard/Download/` folder.
+
+### 🧭 Main Sections (Tabs)
+
+The main navigation bar below the header switches between the app's sections. Your last tab is remembered between launches, and the device sidebar stays available on every tab.
+
+#### 🏠 Home
+- A live overview of the selected device: model, manufacturer, Android version and API level, battery level and charging state, screen resolution and density, architecture, build number and security patch, plus the connection type (USB / wireless / emulator).
+- Everything shown is read from the device itself — press **Refresh** for a fresh read.
+
+#### 🛡️ Root
+- **Root Status**: real detection — "Rooted" is only ever reported from an actual `su` grant (`su -c id` returning `uid=0`), never from the existence of a `su` file. Distinguishes *root available but not authorized* (the prompt is waiting on the device) from *root manager detected* (Magisk / KernelSU / APatch installed) and *bootloader locked*.
+- **Emulator Detection**: AVD, Genymotion, BlueStacks, LDPlayer, Nox and MEmu are recognized from device properties, and the tab shows environment-specific rooting instructions instead of generic advice.
+- **Feasibility Checker**: for physical devices, an honest per-manufacturer estimate (documented method / possible with requirements / no reliable method / insufficient information) with requirements, tools, files and official documentation links. It never claims every device can be rooted, and it never unlocks or flashes anything.
+- **Root Modules**: with granted root, list installed modules with their versions and enabled state; open your root manager from here.
+- **Performance Optimization**: a dedicated toggle with **Balanced / Performance / Gaming / Battery Saver / Custom** profiles. Before applying, the current values are snapshotted; every change is applied only where the device supports it, verified by reading it back, and **Restore** brings the snapshot back. Thermal protections are never touched.
+- **Victor Module**: the toggle reflects the module's *real* installation state. Automatic installation stays disabled until the module's official source is configured and verified — configure the source in the field provided.
+
+#### 🖥️ DEX
+- **Enable DEX** starts a desktop workspace on the device: a resizable scrcpy virtual display (choose a preset or custom size and DPI, keep-awake included). Stop it with the same toggle.
+- **App Launcher**: list installed apps, search them, launch them straight onto the desktop display and stop them again. If no desktop session is running, the launcher says so instead of pretending.
+- **Media Controls**: play/pause, next/previous and volume keys delivered to the active media session, exactly like hardware media keys, plus a "now playing" check.
+- **File Manager**: browse the device's shared storage (`/sdcard`), navigate folders, create folders, delete (with confirmation), download files to your PC and upload files to the device's Downloads.
+
+#### ⚙️ Settings
+- Everything in one place: the five themes, light/dark/system colour mode, all eight languages, the scrcpy engine status and binary folder, the setup guide restart and the connection-history reset.
 
 ---
 

@@ -1,0 +1,61 @@
+{
+  "scrcpy": {
+    "version": "5.0.1",
+    "homepage": "https://github.com/Genymobile/scrcpy",
+    "release": "https://github.com/Genymobile/scrcpy/releases/tag/v5.0.1",
+    "pinned_at": "2026-12-04",
+    "notes": "Pinned runtime dependencies bundled into the ScrcpyGUI installers. The official scrcpy archives ship scrcpy, adb, scrcpy-server and all required DLLs together, so client, server and adb always stay version-locked. Managed by `scripts/fetch-scrcpy-deps.mjs --update-manifest`; verified by `scripts/fetch-scrcpy-deps.mjs` before every build. Never edit the sha256 values by hand.",
+    "assets": {
+      "windows": {
+        "url": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip",
+        "archive": "scrcpy-win64-v5.0.1.zip",
+        "format": "zip",
+        "size": 11264634,
+        "sha256": "b12a2c4ee8be317422451fc7dcf8ee20a71b5ea7ef9ad73ddd825a25316227a5",
+        "required_files": [
+          "scrcpy.exe",
+          "adb.exe",
+          "scrcpy-server",
+          "AdbWinApi.dll",
+          "AdbWinUsbApi.dll"
+        ]
+      },
+      "linux": {
+        "url": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-linux-x86_64-v5.0.1.tar.gz",
+        "archive": "scrcpy-linux-x86_64-v5.0.1.tar.gz",
+        "format": "tar.gz",
+        "size": 17883742,
+        "sha256": "9f969d30cc574816077edecda65719c1c70b0aee1df1ba5fa00779ac07b8fd6e",
+        "required_files": [
+          "scrcpy",
+          "adb",
+          "scrcpy-server"
+        ]
+      },
+      "macos-aarch64": {
+        "url": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-macos-aarch64-v5.0.1.tar.gz",
+        "archive": "scrcpy-macos-aarch64-v5.0.1.tar.gz",
+        "format": "tar.gz",
+        "size": 12565912,
+        "sha256": "33611e51977a8289e2e124b220f727895181ef2eb9060e0987a4dc2db9cf0d6b",
+        "required_files": [
+          "scrcpy",
+          "adb",
+          "scrcpy-server"
+        ]
+      },
+      "macos-x86_64": {
+        "url": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-macos-x86_64-v5.0.1.tar.gz",
+        "archive": "scrcpy-macos-x86_64-v5.0.1.tar.gz",
+        "format": "tar.gz",
+        "size": 13478118,
+        "sha256": "31a5467a9e907f162b093267cbbab1276b15c6e709c2ea8159566a8d165beb50",
+        "required_files": [
+          "scrcpy",
+          "adb",
+          "scrcpy-server"
+        ]
+      }
+    }
+  }
+}

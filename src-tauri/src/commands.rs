@@ -4,6 +4,7 @@ use std::process::{Command as StdCommand, Stdio};
 use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use serde_json::json;
 use crate::ScrcpyState;
@@ -13,6 +14,17 @@ use tokio::time::{timeout, Duration};
 use serde::Deserialize;
 use flate2::read::GzDecoder;
 use tar::Archive;
+
+/// Application handle captured once at startup (`set_app_handle`, called
+/// from the Tauri `setup` hook) so free functions like `get_binary_path`
+/// can resolve Tauri-managed paths such as the bundled resource directory.
+static APP_HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
+
+/// Called once from the Tauri `setup` hook; harmless if called again (later
+/// calls are ignored by `OnceLock`).
+pub fn set_app_handle(handle: tauri::AppHandle) {
+    let _ = APP_HANDLE.set(handle);
+}
 
 const AUDIO_FALLBACK_CHAIN: &[&str] = &["aac", "flac", "raw"];
 
@@ -37,7 +49,10 @@ pub fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
 }
 
-fn get_binary_path(binary_name: &str, custom_folder: Option<String>) -> String {
+/// Resolves the on-disk location of a bundled/tool binary. See the numbered
+/// comments for the resolution order; shared with the root/dex/device_info
+/// service modules.
+pub(crate) fn get_binary_path(binary_name: &str, custom_folder: Option<String>) -> String {
     let exe_ext = std::env::consts::EXE_EXTENSION;
     let binary_filename = if exe_ext.is_empty() {
         binary_name.to_string()
@@ -65,7 +80,23 @@ fn get_binary_path(binary_name: &str, custom_folder: Option<String>) -> String {
         }
     }
 
-    // 3. Fallback to current working directory scrcpy-bin
+    // 3. Check the Tauri resource directory — where bundle.resources (the
+    //    scrcpy-bin/ folder shipped inside the installers built by CI) is
+    //    placed at install time. That is the exe directory on Windows,
+    //    Contents/Resources inside the .app on macOS, and /usr/lib/<package>
+    //    on Linux, so this lookup only ever matters off-Windows; there it is
+    //    what makes the pre-bundled scrcpy/adb work in macOS .app and Linux
+    //    deb/AppImage installs.
+    if let Some(app) = APP_HANDLE.get() {
+        if let Ok(resource_dir) = app.path().resource_dir() {
+            let bundled_bin = resource_dir.join("scrcpy-bin").join(&binary_filename);
+            if bundled_bin.is_file() {
+                return bundled_bin.to_string_lossy().to_string();
+            }
+        }
+    }
+
+    // 4. Fallback to current working directory scrcpy-bin
     if let Ok(current_dir) = std::env::current_dir() {
         let local_bin = current_dir.join("scrcpy-bin").join(&binary_filename);
         if local_bin.exists() && local_bin.is_file() {
@@ -73,7 +104,7 @@ fn get_binary_path(binary_name: &str, custom_folder: Option<String>) -> String {
         }
     }
 
-    // 4. Return simple name to rely on system PATH
+    // 5. Return simple name to rely on system PATH
     binary_name.to_string()
 }
 
@@ -133,7 +164,9 @@ fn copy_dir_all(src: impl AsRef<Path>, dst: impl AsRef<Path>) -> std::io::Result
 #[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
-fn create_command<S: AsRef<std::ffi::OsStr>>(program: S) -> TokioCommand {
+/// Wraps a tokio Command with platform quirks (CREATE_NO_WINDOW on Windows)
+/// so console windows never flash when services shell out to adb/scrcpy.
+pub(crate) fn create_command<S: AsRef<std::ffi::OsStr>>(program: S) -> TokioCommand {
     let cmd = TokioCommand::new(program);
     #[cfg(target_os = "windows")]
     {

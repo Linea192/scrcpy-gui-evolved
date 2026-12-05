@@ -316,7 +316,239 @@ export const en = {
         installingApk: '[SYSTEM] Installing APK on {device}: {filePath}...',
         adbPrefix: '[ADB] {message}',
         commandFailed: '[ERROR] Command failed: {error}'
+    },
+    tabs: {
+        sectionNav: 'Main sections',
+        home: 'Home',
+        scrcpy: 'Scrcpy',
+        root: 'Root',
+        dex: 'DEX',
+        settings: 'Settings'
+    },
+    home: {
+        noDevice: 'No device selected',
+        noDeviceHint: 'Pick a device in the sidebar — or connect one — and its overview appears here automatically.',
+        overviewTitle: 'Device Overview',
+        specsTitle: 'Device Details',
+        wireless: 'Wireless',
+        usb: 'USB',
+        emulatorConn: 'Emulator',
+        battery: 'Battery',
+        architecture: 'Architecture',
+        resolution: 'Resolution',
+        density: 'Density',
+        build: 'Build',
+        securityPatch: 'Security patch',
+        sdk: 'Android API',
+        buildType: 'Build type',
+        serial: 'Serial'
+    },
+    root: {
+        title: 'Root Status',
+        noDevice: 'Select a device in the sidebar to inspect its root capabilities.',
+        status: {
+            rooted: 'Rooted',
+            not_rooted: 'Not Rooted',
+            available_not_authorized: 'Root Available — Not Authorized',
+            manager_detected: 'Root Manager Detected',
+            bootloader_locked: 'Bootloader Locked',
+            unknown: 'Root Status Unknown',
+            noDevice: 'No Device',
+            error: 'Detection Failed'
+        },
+        buildType: 'Build type',
+        bootloader: 'Bootloader',
+        locked: 'Locked',
+        unlocked: 'Unlocked',
+        unknown: 'Unknown',
+        manager: 'Root manager',
+        adbRootCapable: 'ADB root possible',
+        adbRootCapableHint: 'userdebug/eng build — `adb root` may grant a root shell without su',
+        evidence: 'Detection evidence',
+        emulator: {
+            title: 'Emulator Detected',
+            unknown: 'Android virtual device',
+            disclaimer: 'These are the supported options for this environment. If it cannot be rooted through a supported setting, that is a hard limitation of the image or vendor build — not something to work around with exploits.',
+            guide: {
+                avd: [
+                    'This looks like an Android Studio emulator (AVD).',
+                    'Root depends on the system image type: "Google APIs" images include su, "Google Play" images cannot be rooted.',
+                    'For a rootable AVD, create a new virtual device with a "Google APIs" (or AOSP) image — the AVD Manager shows the image type per device.',
+                    'To check your image: open the AVD Manager, click the pencil next to the AVD and read the image line, or run `adb shell getprop ro.build.type` — "userdebug" images can use `adb root`.',
+                    '`adb root` restarts adbd as root on userdebug/eng images; it does not work on "user" (production) images.',
+                    'Changing the image means re-creating the AVD — its data is not migrated.'
+                ],
+                genymotion: [
+                    'This looks like a Genymotion virtual device.',
+                    'Genymotion Desktop supports root out of the box on most images: open the device settings and check the "Root access" option (Android 7+ images may need "ADB" mode).',
+                    'In newer Genymotion versions the option lives under the device\'s Settings → System → Root access.',
+                    'After toggling root, restart the device from Genymotion for the change to apply.',
+                    'If the option is unavailable in your edition/image, that image does not support root — pick a different image instead of trying to force it.'
+                ],
+                bluestacks: [
+                    'This looks like a BlueStacks instance.',
+                    'BlueStacks 5 ships a built-in root toggle: open Settings (in BlueStacks, not Android) → Advanced / Preferences and enable "Android Debug Bridge" and root access per instance.',
+                    'BlueStacks 4 exposes a similar "Root access" setting in Preferences.',
+                    'Multi-instance manager: root settings apply per instance, so configure the instance you actually connect to.',
+                    'Some BlueStacks editions (especially the Google Play-protected builds) do not allow root at all — that is a hard limitation of that edition.'
+                ],
+                ldplayer: [
+                    'This looks like an LDPlayer instance.',
+                    'LDPlayer ships with root switchable in its own settings: open LDPlayer Settings → Advanced settings → enable "Root permission" (and USB debugging for ADB).',
+                    'Restart the emulator after changing the root setting.',
+                    'LDPlayer 9 hides the toggle behind "Advanced settings"; if it is missing, your LDPlayer build/image does not support root — reinstalling with the official installer restores the stock option.'
+                ],
+                nox: [
+                    'This looks like a NoxPlayer instance.',
+                    'NoxPlayer exposes root in its system settings: open the Android home screen → Settings (Android settings) → toggle "Root" on, then reboot the instance.',
+                    'Alternatively enable root from Nox\'s own toolbar gear icon in some versions.',
+                    'If the root toggle is missing, your Nox version/image has it disabled — use a different image rather than third-party root packages.'
+                ],
+                memu: [
+                    'This looks like an MEmu instance.',
+                    'MEmu ships root per instance: open MEmu Multi-Memu → the instance\'s settings → General, and enable "Root" mode.',
+                    'Restart the instance after changing root.',
+                    'MEmu Play 7/8 images that ship Google Play certified may lock root off for that instance; create a non-Play instance if you need root.'
+                ],
+                unknown: [
+                    'A virtual Android environment was detected, but the exact emulator could not be identified.',
+                    'Most desktop emulators expose root through their own settings (look for "root", "ADB" or "debug" toggles in the emulator\'s settings, not Android\'s).',
+                    'If the emulator offers no supported root option, it cannot be rooted from here — do not use unknown root packages from outside sources.'
+                ]
+            }
+        },
+        feasibility: {
+            title: 'Can this device be rooted?',
+            class1: 'Documented method',
+            class2: 'Possible with requirements',
+            class3: 'No reliable supported method',
+            class4: 'Insufficient information',
+            requirements: 'Requirements',
+            tools: 'Tools',
+            files: 'Files needed',
+            factoryReset: 'Unlock erases all data',
+            docs: 'Official documentation',
+            noMethod: 'No documented, reliable rooting method was found for this manufacturer. Do not use unknown exploits or random root APKs.',
+            disclaimer: 'This is an estimate based on the manufacturer\'s documented position and the device\'s reported state — not a guarantee. Nothing on this device is unlocked, flashed or rebooted by this app.'
+        },
+        managerTitle: 'Root Manager',
+        noManagerDetected: 'No root manager detected (Magisk / KernelSU / APatch).',
+        openManager: 'Open {manager}',
+        modulesNeedRoot: 'Listing modules requires granted root access — authorize the prompt on the device and refresh.',
+        noModules: 'No modules installed.',
+        loadModules: 'List installed modules',
+        enabled: 'Enabled',
+        disabled: 'Disabled',
+        performance: {
+            title: 'Performance Optimization',
+            description: 'Enable to reveal performance profiles. Every change is detected, snapshotted, applied only where supported, verified after writing, and reversible — thermal protections are never touched.',
+            profile: {
+                balanced: 'Balanced',
+                performance: 'Performance',
+                gaming: 'Gaming',
+                battery_saver: 'Battery Saver',
+                custom: 'Custom'
+            },
+            customHint: 'Custom mode leaves the current values untouched as its baseline — adjust what you want via the profiles above, then re-verify.',
+            applyCustom: 'Re-apply & verify',
+            results: 'Applied changes (verified after write)',
+            verified: 'Verified',
+            unverified: 'Unverified',
+            skipped: 'Skipped',
+            cpus: '{n} CPU cores',
+            governor: 'Governor',
+            zram: 'zRAM',
+            fixedPerfSupported: 'Fixed-performance mode supported'
+        },
+        victor: {
+            title: 'Victor Module',
+            installedActive: 'installed and active',
+            unverifiedNotice: 'The toggle reflects the module\'s real installation state. Automatic installation is disabled because the Victor module\'s official source has not been verified yet.',
+            officialSource: 'Official source (URL)',
+            installDisabled: 'Automatic installation stays off until a maintainer configures and verifies the module\'s official source. This app never flashes unknown or unverified archives.',
+            installDisabledTitle: 'Installation disabled until the official source is verified',
+            remove: 'Remove module',
+            removeHint: 'Mark for removal (applies at next reboot)',
+            confirmTitle: 'Remove the Victor module?',
+            confirmBody: 'The module will be marked for removal using the standard root-manager mechanism. The change applies at the next reboot — this app never reboots the device by itself.',
+            confirmRemove: 'Mark for removal'
+        }
+    },
+    dex: {
+        title: 'DEX Desktop',
+        description: 'Enable DEX to turn the connected device into a desktop workspace: scrcpy opens a resizable virtual display, apps can be launched straight onto it, and media plus files stay controllable from here.',
+        noDevice: 'Select a device in the sidebar to start a desktop session.',
+        running: 'Desktop running',
+        start: 'Start desktop session',
+        startHint: 'Start the virtual display workspace',
+        stopHint: 'Stop the desktop session',
+        workspaceSize: 'Workspace size',
+        dpi: 'DPI',
+        customSize: 'Custom size',
+        launchedOnDisplay: 'Launched onto the desktop display (id {id})',
+        launchedOnMain: 'No virtual display is running — launched on the device\'s main display',
+        launchFailed: 'Launch failed',
+        launcher: {
+            title: 'App Launcher',
+            search: 'Search installed apps…',
+            emptyHint: 'Press Refresh to list the device\'s installed apps.',
+            noResults: 'No apps match this search.',
+            launch: 'Launch',
+            stop: 'Stop',
+            noDesktopNote: 'Start the desktop session first — without a virtual display, apps open on the device\'s main screen.'
+        },
+        media: {
+            title: 'Media Controls',
+            nowPlaying: 'Now playing',
+            nowPlayingRefresh: 'Check',
+            noSession: 'No active media session',
+            note: 'Transport keys are delivered to the active media session, exactly like hardware media keys.'
+        },
+        fm: {
+            title: 'File Manager',
+            up: 'Up one folder',
+            newFolder: 'New folder',
+            upload: 'Upload to Downloads',
+            empty: 'Open the shared storage to browse the device\'s files.',
+            emptyDir: 'This folder is empty.',
+            listFailed: 'Could not list this folder',
+            deleteFailed: 'Delete failed',
+            mkdirFailed: 'Could not create the folder',
+            pullFailed: 'Download failed',
+            download: 'Download to PC',
+            delete: 'Delete',
+            scopeNote: 'Browsing is limited to the device\'s shared storage (/sdcard), respecting Android\'s storage permissions.',
+            confirmDeleteTitle: 'Delete from device?',
+            confirmDeleteBody: 'Delete "{name}"?',
+            confirmDeleteDir: 'The whole folder and its contents will be deleted.',
+            confirmDelete: 'Delete'
+        }
+    },
+    settings: {
+        appearance: 'Appearance',
+        language: 'Language',
+        appData: 'App Data',
+        restartOnboarding: 'Restart setup guide',
+        clearHistory: 'Clear connection history',
+        about: 'About',
+        aboutNote: 'A premium, high-performance Android control experience. Built with Tauri, React and Rust; the bundled scrcpy runtime ships inside every installer.',
+        engine: {
+            title: 'Scrcpy Engine',
+            found: 'Ready',
+            missing: 'Not found',
+            hint: 'Point the app at a folder containing scrcpy.exe / adb, or use the bundled runtime. System ADB installations are never overwritten.'
+        }
     }
 };
 
 export type Translations = typeof en;
+
+/**
+ * Recursive partial for locale files that only override a subset of the
+ * English base. English fills every missing key at runtime (deepMerge in
+ * i18n/index.tsx), so locales may translate progressively; this keeps the
+ * keys that DO exist type-checked against the English base.
+ */
+export type DeepPartial<T> = T extends (infer U)[]
+    ? U[]
+    : { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };

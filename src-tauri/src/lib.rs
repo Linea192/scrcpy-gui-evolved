@@ -1,4 +1,15 @@
 mod commands;
+// Shared adb-shell plumbing (timeouts, remote quoting, getprop parsing) for
+// the service modules below.
+mod adbutil;
+// Device Detection Service (Home tab device facts).
+mod device_info;
+// Root Detection / Root Feasibility / Emulator Detection / Root Manager /
+// Victor Module / Performance Optimization services.
+mod root;
+// DEX Desktop Service / Application Manager / Media Service / DEX file
+// manager.
+mod dex;
 // Windows-only: drag the borderless scrcpy window with the mouse
 // (Ctrl+Alt+Shift+W).
 #[cfg(target_os = "windows")]
@@ -80,6 +91,12 @@ pub fn run() {
 
     builder
         .setup(|app| {
+            // Capture the app handle before anything else: commands that run
+            // before a window exists (e.g. scrcpy/adb binary resolution in
+            // commands::get_binary_path) use it to find the bundled resource
+            // directory (scrcpy-bin/) shipped inside the installers.
+            commands::set_app_handle(app.handle().clone());
+
             app.manage(ScrcpyState {
                 processes: Mutex::new(HashMap::new()),
                 active_device: Mutex::new(None),
@@ -127,6 +144,30 @@ pub fn run() {
             commands::get_scrcpy_bin_dir,
             commands::run_terminal_command,
             commands::check_scrcpy_update,
+            // Device Detection Service (Home tab).
+            device_info::get_device_overview,
+            // Root services (Root tab).
+            root::get_root_status,
+            root::get_root_feasibility,
+            root::list_root_modules,
+            root::open_root_manager,
+            root::victor_module_status,
+            root::victor_module_remove,
+            root::get_performance_capabilities,
+            root::apply_performance_profile,
+            root::restore_performance_snapshot,
+            // DEX services (DEX tab).
+            dex::list_installed_apps,
+            dex::get_display_ids,
+            dex::launch_app_on_display,
+            dex::stop_app,
+            dex::media_dispatch,
+            dex::set_media_volume,
+            dex::get_media_session,
+            dex::dex_list_dir,
+            dex::dex_mkdir,
+            dex::dex_delete,
+            dex::dex_pull_file,
             close_splashscreen,
             get_app_version
         ])

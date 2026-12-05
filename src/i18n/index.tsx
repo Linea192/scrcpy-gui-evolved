@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { en, type Translations } from './locales/en';
+import { en, type DeepPartial, type Translations } from './locales/en';
 import { fr } from './locales/fr';
 import { ptBR } from './locales/pt-BR';
 import { zhCN } from './locales/zh-CN';
@@ -11,7 +11,9 @@ import { ar } from './locales/ar';
 export type Locale = 'en' | 'fr' | 'pt-BR' | 'zh-CN' | 'zh-TW' | 'ru' | 'id' | 'ar';
 export const SUPPORTED_LOCALES: Locale[] = ['en', 'fr', 'pt-BR', 'zh-CN', 'zh-TW', 'ru', 'id', 'ar'];
 const STORAGE_KEY = 'scrcpy_locale';
-const localeBundles: Record<Locale, Translations> = {
+// Locales only override what they translate; English fills every missing
+// key via deepMerge below.
+const localeBundles: Record<Locale, DeepPartial<Translations>> = {
     en,
     fr,
     'pt-BR': ptBR,
