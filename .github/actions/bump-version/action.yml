@@ -1,0 +1,69 @@
+# Bump the app version consistently across every file that records it:
+#   package.json + package-lock.json (npm version)
+#   src-tauri/tauri.conf.json       (jq)
+#   src-tauri/Cargo.toml            (first-match sed: the [package] section)
+#   src-tauri/Cargo.lock            (cargo update -p, sed fallback)
+#
+# Fails if the files end up disagreeing, so a half-bumped tree can never be
+# committed. Requires Node (npm), jq and cargo on PATH — run after
+# actions/setup-node in the calling workflow.
+#
+# Inputs:  bump_type — patch | minor | major
+# Outputs:  new_version — the new version without the leading 'v'
+
+name: 'Bump app version'
+description: 'Bump package.json, tauri.conf.json, Cargo.toml and Cargo.lock consistently'
+inputs:
+  bump_type:
+    description: 'Version bump type: patch | minor | major'
+    required: true
+    type: string
+outputs:
+  new_version:
+    description: 'The new version, without the leading v'
+    value: ${{ steps.bump.outputs.new_version }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Bump versions and cross-check
+      id: bump
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        if [ "${{ inputs.bump_type }}" != "patch" ] && [ "${{ inputs.bump_type }}" != "minor" ] && [ "${{ inputs.bump_type }}" != "major" ]; then
+          echo "::error::bump_type must be patch, minor or major (got '${{ inputs.bump_type }}')"
+          exit 1
+        fi
+
+        # package.json + package-lock.json
+        npm version "${{ inputs.bump_type }}" --no-git-tag-version
+        NEW_VERSION=$(node -p "require('./package.json').version")
+        echo "new_version=${NEW_VERSION}" >> "$GITHUB_OUTPUT"
+
+        # tauri.conf.json
+        jq --arg v "${NEW_VERSION}" '.version = $v' \
+          src-tauri/tauri.conf.json > src-tauri/tauri.conf.json.tmp
+        mv src-tauri/tauri.conf.json.tmp src-tauri/tauri.conf.json
+
+        # Cargo.toml — only the unindented [package] version line matches
+        # first, which is why the substitution is scoped to the first hit.
+        sed -i "0,/^version = /s/^version = \".*\"/version = \"${NEW_VERSION}\"/" src-tauri/Cargo.toml
+
+        # Cargo.lock — let cargo re-record the local package version; the
+        # sed fallback rewrites the package block directly if cargo is
+        # unavailable or refuses to run offline.
+        cargo update -p scrcpy-gui-v3 --offline 2>/dev/null || \
+          sed -i "/^name = \"scrcpy-gui-v3\"$/,/^version = / s/^version = \".*\"/version = \"${NEW_VERSION}\"/" src-tauri/Cargo.lock
+
+        # Cross-check every file so a half-bumped tree never gets committed.
+        PKG="${NEW_VERSION}"
+        CONF=$(node -p "require('./src-tauri/tauri.conf.json').version")
+        CARGO=$(sed -n 's/^version = "\(.*\)".*/\1/p' src-tauri/Cargo.toml | head -n1)
+        LOCK=$(sed -n '/^name = "scrcpy-gui-v3"$/{n;s/^version = "\(.*\)".*/\1/p}' src-tauri/Cargo.lock)
+        echo "bumped to ${PKG} (tauri.conf.json: ${CONF}, Cargo.toml: ${CARGO}, Cargo.lock: ${LOCK})"
+        if [ "$PKG" != "$CONF" ] || [ "$PKG" != "$CARGO" ] || [ "$PKG" != "$LOCK" ]; then
+          echo "::error::Version sync failed: package.json=${PKG} tauri.conf.json=${CONF} Cargo.toml=${CARGO} Cargo.lock=${LOCK}"
+          exit 1
+        fi
