@@ -51,9 +51,13 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 
-const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+// fileURLToPath is required: on Windows, URL.pathname is '/D:/a/…' (no drive
+// colon semantics), so path.resolve() re-prepends the drive letter and
+// produces 'D:\D:\a\…'. fileURLToPath also percent-decodes spaces for us.
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_MANIFEST = path.join(REPO_ROOT, 'deps.config.json');
 const DEFAULT_CACHE_DIR = path.join(REPO_ROOT, '.deps-cache');
 const DEFAULT_OUT_DIR = path.join(REPO_ROOT, 'src-tauri', 'scrcpy-bin');
